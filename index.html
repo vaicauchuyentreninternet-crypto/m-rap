@@ -285,15 +285,10 @@ html[data-view="menu"] .menu-only{display:block}
 }
 @media(min-width:900px) and (pointer:fine) and (hover:hover) and (prefers-reduced-motion:no-preference){
  @supports (background-clip:text) or (-webkit-background-clip:text){
-  [data-mrap-ink]{--ink-gold:#f26120;--ink-hot:#ec5419;--ink-core:#ca3e10;--ink-soft:#e95a21}
-  .space [data-mrap-ink]{--ink-gold:#ffbf78;--ink-hot:#ff843e;--ink-core:#ff772f;--ink-soft:#ffa665}
   html:not([data-view]) [data-mrap-ink][data-ink-moving]{position:relative}
   html:not([data-view]) [data-mrap-ink][data-ink-moving]>.mrap-ink-overlay{
    position:absolute;inset:0;display:block;margin:0;border:0;padding:inherit;font:inherit;line-height:inherit;letter-spacing:inherit;text-wrap:inherit;text-indent:inherit;word-break:inherit;pointer-events:none;user-select:none;
-   background-image:
-    radial-gradient(ellipse 24% 52% at var(--ix) var(--iy),var(--ink-gold) 5%,var(--ink-hot) 43%,transparent 82%),
-    radial-gradient(ellipse 32% 55% at var(--jx) var(--jy),var(--ink-core) 0%,var(--ink-core) 34%,var(--ink-soft) 53%,transparent 82%),
-    radial-gradient(ellipse 21% 32% at var(--kx) var(--ky),var(--ink-hot) 4%,var(--ink-soft) 40%,transparent 85%);
+   background-size:100% 100%;background-repeat:no-repeat;
    -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent
   }
  }
@@ -536,47 +531,66 @@ if(document.readyState==="complete")ready();else window.addEventListener("load",
 (() => {
  const enabled = matchMedia("(min-width:900px) and (pointer:fine) and (hover:hover) and (prefers-reduced-motion:no-preference)");
  if (!CSS.supports("background-clip","text") && !CSS.supports("-webkit-background-clip","text")) return;
+ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), ease=t=>t*t*(3-2*t), f=n=>n.toFixed(1);
  for (const title of document.querySelectorAll("main#main h2[data-mrap-ink]")) {
-   let raf = 0, active = false, t0 = 0, x = 50, y = 50, tx = 50, ty = 50, px = 50, py = 50, distance = 0, left = 0, overlay = null;
-   const put = (key,val) => title.style.setProperty(key,val.toFixed(2)+"%");
-   function sample(event) {
-     const b = title.getBoundingClientRect();
-     if (!b.width || !b.height) return;
-     tx=100*(event.clientX-b.left)/b.width;
-     ty=100*(event.clientY-b.top)/b.height;
+   let raf=0, overlay, active=false, born=0, leave=0, last=0, drawn=0, w=1,h=1,span=320,stroke=16,tx=0,ty=0,x=0,y=0,tailX=0,tailY=0,dir=1,opacity=0,leaveOpacity=1;
+   const dark=!!title.closest(".space");
+   const bright=dark?"#ffd3a3":"#ff9a42", orange=dark?"#ff853e":"#f06523", edge=dark?"#ffad72":"#f77d37";
+   function sample(e) {
+     const box=title.getBoundingClientRect();
+     tx=clamp(e.clientX-box.left,0,w); ty=clamp(e.clientY-box.top,0,h);
    }
-   function stop() {
-     cancelAnimationFrame(raf); raf=0; active=false; left=0;
-     title.removeAttribute("data-ink-moving");
-     overlay?.remove();overlay=null;
-     for (const key of ["--ix","--iy","--jx","--jy","--kx","--ky"]) title.style.removeProperty(key);
+   function measure(){
+     w=title.offsetWidth;h=title.offsetHeight;
+     const range=document.createRange();range.selectNodeContents(title);
+     const width=range.getBoundingClientRect().width;
+     span=clamp(width*.76,250,490);stroke=clamp(parseFloat(getComputedStyle(title).fontSize)*.31,12,26);
    }
-   function paint(time) {
-     if (!enabled.matches || document.hidden || document.documentElement.dataset.view) { stop(); return; }
-     const phase = (time-t0)/480, fade = active ? Math.min(1,(time-t0)/230) : Math.max(0,1-(time-left)/440);
-     if (!active && !fade) { stop(); return; }
-     if(overlay)overlay.style.opacity=(fade*fade*(3-2*fade)).toFixed(3);
-     x+=(tx-x)*.19; y+=(ty-y)*.19; px+=(x-px)*.09; py+=(y-py)*.09;
-     distance=Math.min(11,Math.abs(x-px)*.6);
-     const outX = (1-fade)*(tx < 50 ? -55 : 155);
-     const xx = v => v*fade+outX;
-     put("--ix",xx(x+Math.sin(phase*1.28)*3.4));put("--iy",y+Math.cos(phase*1.45)*8);
-     put("--jx",xx(px-13+Math.cos(phase*.94)*4-distance));put("--jy",py+Math.sin(phase*.81)*13);
-     put("--kx",xx(x+12+Math.sin(phase*1.04)*5));put("--ky",y+12+Math.cos(phase)*8);
+   function path(left,right,center,offset,thick,t) {
+     const top=[],bottom=[];
+     for(let i=0;i<=25;i++) {
+       const u=i/25, xx=left+(right-left)*u, rise=Math.sin(u*Math.PI);
+       const curve=Math.sin(u*7.2-t)*stroke*1.23+Math.sin(u*12.7+t*.64)*stroke*.39;
+       const mid=center+curve+offset+(u-.5)*(y-tailY)*dir*.58;
+       const d=Math.pow(Math.max(0,rise),.85)*thick*(.82+.18*Math.cos(u*8.8+t));
+       top.push(f(xx)+","+f(mid-d));bottom.push(f(xx)+","+f(mid+d));
+     }
+     return "M"+top.concat(bottom.reverse()).join(" L")+"Z";
+   }
+   function render(time) {
+     const p=(time-born)/840, l=x-span*(.5+.16*dir)+clamp(tailX-x,-65,65)*.65;
+     const r=l+span+Math.min(95,Math.abs(tailX-x)*.7), mid=y*.72+tailY*.28;
+     const d1=path(l,r,mid,0,stroke*.78,p), d2=path(l+span*.11,r-span*.04,mid,-stroke*.72,stroke*.27,p+.34);
+     const d3=path(l+span*.05,r-span*.17,mid,stroke*.72,stroke*.15,p-.20);
+     const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'"><defs><linearGradient id="ink" x1="'+(dir>0?'0%':'100%')+'" y1="0%" x2="'+(dir>0?'100%':'0%')+'" y2="28%"><stop stop-color="'+orange+'" stop-opacity="0"/><stop offset=".25" stop-color="'+orange+'" stop-opacity=".56"/><stop offset=".49" stop-color="'+bright+'"/><stop offset=".75" stop-color="'+orange+'" stop-opacity=".94"/><stop offset="1" stop-color="'+edge+'" stop-opacity="0"/></linearGradient></defs><path fill="url(#ink)" d="'+d1+'"/><path fill="url(#ink)" opacity=".69" d="'+d2+'"/><path fill="url(#ink)" opacity=".47" d="'+d3+'"/></svg>';
+     overlay.style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
+   }
+   function stop() {cancelAnimationFrame(raf);raf=0;active=false;leave=0;title.removeAttribute("data-ink-moving");overlay?.remove();overlay=null;}
+   function paint(now) {
+     if(!enabled.matches||document.hidden||document.documentElement.dataset.view){stop();return;}
+     const dt=Math.min(40,Math.max(1,now-last));last=now;
+     const progress=active?clamp((now-born)/210,0,1):1-clamp((now-leave)/440,0,1);
+     if(!active&&!progress){stop();return;}
+     const follow=k=>1-Math.exp(-dt/k);
+     x+=(tx-x)*follow(63);y+=(ty-y)*follow(78);tailX+=(x-tailX)*follow(132);tailY+=(y-tailY)*follow(155);
+     if(Math.abs(x-tailX)>4)dir+=(Math.sign(x-tailX)-dir)*follow(135);
+     opacity=ease(progress)*(active?1:leaveOpacity);
+     overlay.style.opacity=opacity.toFixed(3);
+     if(now-drawn>=28){drawn=now;render(now);}
      raf=requestAnimationFrame(paint);
    }
    title.addEventListener("pointerenter",e=>{
      if(e.pointerType!=="mouse"||!enabled.matches||document.documentElement.dataset.view)return;
-     sample(e); x=px=tx;y=py=ty;t0=performance.now();left=0;active=true;
-     if(overlay)overlay.style.opacity="0";
-     if(!overlay){overlay=document.createElement("span");overlay.className="mrap-ink-overlay";overlay.setAttribute("aria-hidden","true");for(const node of title.childNodes)overlay.append(node.cloneNode(true));overlay.style.opacity="0";title.append(overlay);}
-     if(!raf){put("--ix",x);put("--iy",y);put("--jx",x-13);put("--jy",y);put("--kx",x+12);put("--ky",y+12);title.setAttribute("data-ink-moving","");raf=requestAnimationFrame(paint);}
+     measure();if(!w||!h)return;sample(e);x=tailX=tx;y=tailY=ty;born=last=performance.now();active=true;drawn=0;opacity=0;
+     if(!overlay){overlay=document.createElement("span");overlay.className="mrap-ink-overlay";overlay.setAttribute("aria-hidden","true");for(const node of title.childNodes)overlay.append(node.cloneNode(true));title.append(overlay);}
+     overlay.style.opacity="0";title.setAttribute("data-ink-moving","");render(born);if(!raf)raf=requestAnimationFrame(paint);
    },{passive:true});
    title.addEventListener("pointermove",e=>{if(active&&e.pointerType==="mouse")sample(e);},{passive:true});
-   title.addEventListener("pointerleave",()=>{if(active){active=false;left=performance.now();}},{passive:true});
+   title.addEventListener("pointerleave",()=>{if(active){active=false;leave=performance.now();leaveOpacity=opacity;}},{passive:true});
    title.addEventListener("pointercancel",stop,{passive:true});
    enabled.addEventListener?.("change",()=>{if(!enabled.matches)stop();});
    document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();});
+   window.addEventListener("resize",stop,{passive:true});
  }
 })();
 </script>
