@@ -278,19 +278,22 @@ html[data-view="menu"] .menu-only{display:block}
 .mrap-quick-chat{position:fixed;right:max(14px, env(safe-area-inset-right));bottom:max(16px, calc(env(safe-area-inset-bottom) + 9px));z-index:9;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 14px;border:1px solid #ffbb94;border-radius:999px;background:#a33a12;color:#fff9f1;text-decoration:none;font:750 .9rem/1.15 system-ui;box-shadow:0 6px 20px #411b1c3d}
 .mrap-quick-chat:hover{background:#812a0b}.mrap-quick-chat:focus-visible{outline:2px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #9f3211}
 @media(max-width:480px){.mrap-quick-chat{width:48px;padding:0}.mrap-quick-chat span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
-/* Coffee-and-milk ink: normal glyphs remain rendered underneath. */
+/* Orange ink: desktop titles stay solid below the decorative moving layer. */
+@media(min-width:900px) and (pointer:fine) and (hover:hover){
+ html:not([data-view]) main#main h2[data-mrap-ink]{color:#df4c11}
+ html:not([data-view]) main#main .space h2[data-mrap-ink]{color:#ffa06a}
+}
 @media(min-width:900px) and (pointer:fine) and (hover:hover) and (prefers-reduced-motion:no-preference){
  @supports (background-clip:text) or (-webkit-background-clip:text){
-  [data-mrap-ink]{--milk-foam:rgba(255,251,239,.82);--milk-cream:rgba(239,211,173,.84);--milk-caramel:rgba(165,106,64,.72);--coffee-deep:rgba(43,24,18,.98);--coffee-roast:rgba(91,49,32,.95)}
-  .space [data-mrap-ink]{--milk-foam:rgba(255,251,239,.98);--milk-cream:rgba(249,224,181,.94);--milk-caramel:rgba(210,158,106,.83);--coffee-deep:rgba(85,50,32,.62);--coffee-roast:rgba(118,71,44,.60)}
+  [data-mrap-ink]{--ink-gold:#f26120;--ink-hot:#ec5419;--ink-core:#ca3e10;--ink-soft:#e95a21}
+  .space [data-mrap-ink]{--ink-gold:#ffbf78;--ink-hot:#ff843e;--ink-core:#ff772f;--ink-soft:#ffa665}
   html:not([data-view]) [data-mrap-ink][data-ink-moving]{position:relative}
   html:not([data-view]) [data-mrap-ink][data-ink-moving]>.mrap-ink-overlay{
    position:absolute;inset:0;display:block;margin:0;border:0;padding:inherit;font:inherit;line-height:inherit;letter-spacing:inherit;text-wrap:inherit;text-indent:inherit;word-break:inherit;pointer-events:none;user-select:none;
-   /* Staggered pools make curved, matte folds rather than a ring or a sheen. */
    background-image:
-    radial-gradient(ellipse 12% 40% at var(--ix) var(--iy),var(--milk-foam) 0%,var(--milk-cream) 31%,var(--milk-caramel) 57%,transparent 100%),
-    radial-gradient(ellipse 19% 36% at var(--kx) var(--ky),var(--milk-cream) 0%,var(--milk-caramel) 36%,transparent 100%),
-    radial-gradient(ellipse 34% 78% at var(--jx) var(--jy),var(--coffee-deep) 0%,var(--coffee-roast) 42%,transparent 100%);
+    radial-gradient(ellipse 24% 52% at var(--ix) var(--iy),var(--ink-gold) 5%,var(--ink-hot) 43%,transparent 82%),
+    radial-gradient(ellipse 32% 55% at var(--jx) var(--jy),var(--ink-core) 0%,var(--ink-core) 34%,var(--ink-soft) 53%,transparent 82%),
+    radial-gradient(ellipse 21% 32% at var(--kx) var(--ky),var(--ink-hot) 4%,var(--ink-soft) 40%,transparent 85%);
    -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent
   }
  }
@@ -550,14 +553,16 @@ if(document.readyState==="complete")ready();else window.addEventListener("load",
    }
    function paint(time) {
      if (!enabled.matches || document.hidden || document.documentElement.dataset.view) { stop(); return; }
-     const phase = (time-t0)/1050, fade = active ? Math.min(1,(time-t0)/230) : Math.max(0,1-(time-left)/440);
+     const phase = (time-t0)/480, fade = active ? Math.min(1,(time-t0)/230) : Math.max(0,1-(time-left)/440);
      if (!active && !fade) { stop(); return; }
-     x+=(tx-x)*.15; y+=(ty-y)*.15; px+=(x-px)*.075; py+=(y-py)*.075;
-     distance=Math.min(8,(x-px)*.48);
      if(overlay)overlay.style.opacity=(fade*fade*(3-2*fade)).toFixed(3);
-     put("--ix",x+Math.sin(phase)*4.4);put("--iy",y+Math.cos(phase*.92)*8);
-     put("--jx",px-6-distance);put("--jy",py+5);
-     put("--kx",px+9+Math.cos(phase*.84)*4.8);put("--ky",py+20+Math.sin(phase*.95)*8);
+     x+=(tx-x)*.19; y+=(ty-y)*.19; px+=(x-px)*.09; py+=(y-py)*.09;
+     distance=Math.min(11,Math.abs(x-px)*.6);
+     const outX = (1-fade)*(tx < 50 ? -55 : 155);
+     const xx = v => v*fade+outX;
+     put("--ix",xx(x+Math.sin(phase*1.28)*3.4));put("--iy",y+Math.cos(phase*1.45)*8);
+     put("--jx",xx(px-13+Math.cos(phase*.94)*4-distance));put("--jy",py+Math.sin(phase*.81)*13);
+     put("--kx",xx(x+12+Math.sin(phase*1.04)*5));put("--ky",y+12+Math.cos(phase)*8);
      raf=requestAnimationFrame(paint);
    }
    title.addEventListener("pointerenter",e=>{
@@ -565,7 +570,7 @@ if(document.readyState==="complete")ready();else window.addEventListener("load",
      sample(e); x=px=tx;y=py=ty;t0=performance.now();left=0;active=true;
      if(overlay)overlay.style.opacity="0";
      if(!overlay){overlay=document.createElement("span");overlay.className="mrap-ink-overlay";overlay.setAttribute("aria-hidden","true");for(const node of title.childNodes)overlay.append(node.cloneNode(true));overlay.style.opacity="0";title.append(overlay);}
-     if(!raf){put("--ix",x);put("--iy",y);put("--jx",x-6);put("--jy",y+5);put("--kx",x+9);put("--ky",y+20);title.setAttribute("data-ink-moving","");raf=requestAnimationFrame(paint);}
+     if(!raf){put("--ix",x);put("--iy",y);put("--jx",x-13);put("--jy",y);put("--kx",x+12);put("--ky",y+12);title.setAttribute("data-ink-moving","");raf=requestAnimationFrame(paint);}
    },{passive:true});
    title.addEventListener("pointermove",e=>{if(active&&e.pointerType==="mouse")sample(e);},{passive:true});
    title.addEventListener("pointerleave",()=>{if(active){active=false;left=performance.now();}},{passive:true});
