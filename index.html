@@ -281,17 +281,17 @@ html[data-view="menu"] .menu-only{display:block}
 /* Coffee-and-milk ink: normal glyphs remain rendered underneath. */
 @media(min-width:900px) and (pointer:fine) and (hover:hover) and (prefers-reduced-motion:no-preference){
  @supports (background-clip:text) or (-webkit-background-clip:text){
-  [data-mrap-ink]{--milk-edge:#381b11;--milk-photo:rgba(255,248,229,.96);--milk-mix:rgba(242,226,199,.70);--coffee-deep:rgba(20,15,13,.97);--coffee-mix:rgba(78,41,26,.92)}
-  .space [data-mrap-ink]{--milk-edge:#f6c590;--milk-photo:rgba(255,252,240,.99);--milk-mix:rgba(247,230,202,.88);--coffee-deep:rgba(20,15,13,.83);--coffee-mix:rgba(49,28,20,.67)}
+  [data-mrap-ink]{--milk-foam:rgba(255,251,239,.88);--milk-cream:rgba(239,211,173,.84);--milk-caramel:rgba(165,106,64,.72);--coffee-deep:rgba(43,24,18,.98);--coffee-roast:rgba(91,49,32,.95)}
+  .space [data-mrap-ink]{--milk-foam:rgba(255,251,239,.98);--milk-cream:rgba(249,224,181,.94);--milk-caramel:rgba(210,158,106,.83);--coffee-deep:rgba(85,50,32,.62);--coffee-roast:rgba(118,71,44,.60)}
   html:not([data-view]) [data-mrap-ink][data-ink-moving]{position:relative}
   html:not([data-view]) [data-mrap-ink][data-ink-moving]>.mrap-ink-overlay{
    position:absolute;inset:0;display:block;margin:0;border:0;padding:inherit;font:inherit;line-height:inherit;letter-spacing:inherit;text-wrap:inherit;text-indent:inherit;word-break:inherit;pointer-events:none;user-select:none;
+   /* Staggered pools make curved, matte folds rather than a ring or a sheen. */
    background-image:
-    radial-gradient(ellipse 15% 23% at var(--ix) var(--iy),var(--milk-photo) 0 17%,var(--milk-mix) 38%,transparent 85%),
-    radial-gradient(ellipse 24% 43% at var(--jx) var(--jy),var(--coffee-deep) 0 23%,var(--coffee-mix) 48%,transparent 89%),
-    radial-gradient(ellipse 15% 33% at var(--kx) var(--ky),var(--milk-photo) 0 15%,var(--milk-mix) 42%,transparent 86%);
-   -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
-   -webkit-text-stroke:.75px var(--milk-edge)
+    radial-gradient(ellipse 12% 40% at var(--ix) var(--iy),var(--milk-foam) 0%,var(--milk-cream) 31%,var(--milk-caramel) 57%,transparent 100%),
+    radial-gradient(ellipse 19% 36% at var(--kx) var(--ky),var(--milk-cream) 0%,var(--milk-caramel) 36%,transparent 100%),
+    radial-gradient(ellipse 34% 78% at var(--jx) var(--jy),var(--coffee-deep) 0%,var(--coffee-roast) 42%,transparent 100%);
+   -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent
   }
  }
 }
@@ -550,24 +550,22 @@ if(document.readyState==="complete")ready();else window.addEventListener("load",
    }
    function paint(time) {
      if (!enabled.matches || document.hidden || document.documentElement.dataset.view) { stop(); return; }
-     const phase = (time-t0)/480, fade = active ? 1 : Math.max(0,1-(time-left)/260);
-     if (!fade) { stop(); return; }
-     x+=(tx-x)*.19; y+=(ty-y)*.19; px+=(x-px)*.09; py+=(y-py)*.09;
-     distance=Math.min(11,Math.abs(x-px)*.6);
-     const outX = (1-fade)*(tx < 50 ? -55 : 155);
-     if(overlay)overlay.style.opacity=fade.toFixed(3);
-     const xx = v => v*fade+outX;
-     put("--ix",xx(x+Math.sin(phase*1.28)*3.4));put("--iy",y+Math.cos(phase*1.45)*8);
-     put("--jx",xx(px-13+Math.cos(phase*.94)*4-distance));put("--jy",py+Math.sin(phase*.81)*13);
-     put("--kx",xx(x+12+Math.sin(phase*1.04)*5));put("--ky",y+12+Math.cos(phase)*8);
+     const phase = (time-t0)/1050, fade = active ? Math.min(1,(time-t0)/230) : Math.max(0,1-(time-left)/440);
+     if (!active && !fade) { stop(); return; }
+     x+=(tx-x)*.15; y+=(ty-y)*.15; px+=(x-px)*.075; py+=(y-py)*.075;
+     distance=Math.min(8,(x-px)*.48);
+     if(overlay)overlay.style.opacity=(fade*fade*(3-2*fade)).toFixed(3);
+     put("--ix",x+Math.sin(phase)*4.4);put("--iy",y+Math.cos(phase*.92)*8);
+     put("--jx",px-6-distance);put("--jy",py+5);
+     put("--kx",px+9+Math.cos(phase*.84)*4.8);put("--ky",py+20+Math.sin(phase*.95)*8);
      raf=requestAnimationFrame(paint);
    }
    title.addEventListener("pointerenter",e=>{
      if(e.pointerType!=="mouse"||!enabled.matches||document.documentElement.dataset.view)return;
      sample(e); x=px=tx;y=py=ty;t0=performance.now();left=0;active=true;
-     if(overlay)overlay.style.opacity="1";
-     if(!overlay){overlay=document.createElement("span");overlay.className="mrap-ink-overlay";overlay.setAttribute("aria-hidden","true");for(const node of title.childNodes)overlay.append(node.cloneNode(true));title.append(overlay);}
-     if(!raf){put("--ix",x);put("--iy",y);put("--jx",x-13);put("--jy",y);put("--kx",x+12);put("--ky",y+12);title.setAttribute("data-ink-moving","");raf=requestAnimationFrame(paint);}
+     if(overlay)overlay.style.opacity="0";
+     if(!overlay){overlay=document.createElement("span");overlay.className="mrap-ink-overlay";overlay.setAttribute("aria-hidden","true");for(const node of title.childNodes)overlay.append(node.cloneNode(true));overlay.style.opacity="0";title.append(overlay);}
+     if(!raf){put("--ix",x);put("--iy",y);put("--jx",x-6);put("--jy",y+5);put("--kx",x+9);put("--ky",y+20);title.setAttribute("data-ink-moving","");raf=requestAnimationFrame(paint);}
    },{passive:true});
    title.addEventListener("pointermove",e=>{if(active&&e.pointerType==="mouse")sample(e);},{passive:true});
    title.addEventListener("pointerleave",()=>{if(active){active=false;left=performance.now();}},{passive:true});
