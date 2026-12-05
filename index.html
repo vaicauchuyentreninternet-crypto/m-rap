@@ -295,7 +295,19 @@ html[data-view="menu"] .menu-only{display:block}
 }
 .mrap-ink-overlay{display:none}
 </style>
-<noscript><style>.light-plate{display:none}</style></noscript><script>document.documentElement.classList.add("mrap-js");const mrapRoute=new URLSearchParams(location.search).get("trang");if(mrapRoute==="thuc-don"){document.documentElement.dataset.view="menu";document.title="Thực đơn | M Ráp"}else if(mrapRoute==="khong-gian"){document.documentElement.dataset.view="room";document.title="Không gian quán | M Ráp"}</script><meta name="robots" content="noindex,follow"></head>
+<noscript><style>.light-plate{display:none}</style></noscript><script>document.documentElement.classList.add("mrap-js");
+const mrapScroll = (() => {
+ const nav=performance.getEntriesByType("navigation")[0];
+ const reload=nav?nav.type==="reload":performance.navigation?.type===1;
+ const key="mrap:scroll:"+location.pathname+location.search;
+ let saved=null, previousMode="auto";
+ try {
+  if(reload){const state=JSON.parse(sessionStorage.getItem(key)||"null");if(state&&Number.isFinite(state.y)&&state.y>=0)saved=state.y;}
+  if(saved!==null&&"scrollRestoration" in history){previousMode=history.scrollRestoration;history.scrollRestoration="manual";}
+ } catch {}
+ return {key,reload,saved,previousMode};
+})();
+const mrapRoute=new URLSearchParams(location.search).get("trang");if(mrapRoute==="thuc-don"){document.documentElement.dataset.view="menu";document.title="Thực đơn | M Ráp"}else if(mrapRoute==="khong-gian"){document.documentElement.dataset.view="room";document.title="Không gian quán | M Ráp"}</script><meta name="robots" content="noindex,follow"></head>
 <body id="top"><a class="skip" href="#main">Đến nội dung</a>
 <header><div class="wrap"><a href="#top" class="logo" aria-label="M Ráp, đầu trang"><span class="logo-word">M <span class="logo-rap">Ráp</span></span></a><button class="menubtn" type="button" aria-expanded="false" aria-controls="nav">Menu</button><nav class="nav" id="nav" aria-label="Điều hướng"><a href="#trai-nghiem">Cách chơi</a><a href="?trang=khong-gian" id="space-nav">Không gian quán</a><a href="?trang=thuc-don" id="menu-nav">Thực đơn</a><a href="bai-viet.html">Bài viết</a><a href="#ghe-quan">Trước khi ghé</a></nav></div></header>
 <main id="main">
@@ -424,7 +436,8 @@ function bandSync(){
 band.addEventListener("click",()=>{band.setAttribute("aria-pressed",String(band.getAttribute("aria-pressed")!=="true"));bandSync()});
 bandReduced.addEventListener?.("change",bandSync);bandSync();
 const stage=$("facade-stage"), base=$("facade"), hero=document.querySelector(".hero"), reduced=matchMedia("(prefers-reduced-motion:reduce)");
-let phase=0, timer=0, armed=true, assetReady=false, watcher;
+let phase=0, timer=0, armed=!mrapScroll.reload, assetReady=false, watcher;
+if(mrapScroll.reload)hero.removeAttribute("data-intro-motion");
 function inView(){
  const r=hero.getBoundingClientRect();
  return r.bottom>96&&r.top<innerHeight*.40;
@@ -586,6 +599,36 @@ if(document.readyState==="complete")ready();else window.addEventListener("load",
    document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();});
    window.addEventListener("resize",stop,{passive:true});
  }
+})();
+</script>
+<script>
+(() => {
+ const {key,saved,previousMode}=mrapScroll;
+ let restoring=saved!==null,timer=0,frame=0;
+ function save(){
+  if(restoring)return;
+  try{sessionStorage.setItem(key,JSON.stringify({y:Math.max(0,window.scrollY)}));}catch{}
+ }
+ function apply(){
+  if(!restoring||Math.abs(window.scrollY-saved)<2)return;
+  window.scrollTo({left:0,top:saved,behavior:"instant"});
+ }
+ function finish(){
+  if(!restoring)return;
+  restoring=false;cancelAnimationFrame(frame);
+  if("scrollRestoration" in history)history.scrollRestoration=previousMode;
+ }
+ if(restoring){
+  apply();
+  window.addEventListener("pageshow",()=>{
+   if(!restoring)return;
+   frame=requestAnimationFrame(()=>{apply();frame=requestAnimationFrame(()=>{apply();finish();save();});});
+  },{once:true});
+  for(const name of ["wheel","touchstart","pointerdown","keydown"])window.addEventListener(name,finish,{once:true,passive:true});
+ }
+ window.addEventListener("scroll",()=>{if(!restoring&&!timer)timer=setTimeout(()=>{timer=0;save();},160);},{passive:true});
+ window.addEventListener("pagehide",save);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)save();});
 })();
 </script>
 </body></html>
