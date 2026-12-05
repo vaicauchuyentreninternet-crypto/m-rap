@@ -278,22 +278,24 @@ html[data-view="menu"] .menu-only{display:block}
 .mrap-quick-chat{position:fixed;right:max(14px, env(safe-area-inset-right));bottom:max(16px, calc(env(safe-area-inset-bottom) + 9px));z-index:9;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 14px;border:1px solid #ffbb94;border-radius:999px;background:#a33a12;color:#fff9f1;text-decoration:none;font:750 .9rem/1.15 system-ui;box-shadow:0 6px 20px #411b1c3d}
 .mrap-quick-chat:hover{background:#812a0b}.mrap-quick-chat:focus-visible{outline:2px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #9f3211}
 @media(max-width:480px){.mrap-quick-chat{width:48px;padding:0}.mrap-quick-chat span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
-/* Liquid ink, limited to the three editorial headings on the PC homepage. */
+/* Coffee-and-milk ink: normal glyphs remain rendered underneath. */
 @media(min-width:900px) and (pointer:fine) and (hover:hover) and (prefers-reduced-motion:no-preference){
  @supports (background-clip:text) or (-webkit-background-clip:text){
-  [data-mrap-ink]{--ink-base:#b83d0b;--ink-hot:#58260d;--ink-core:#2a140c;--ink-gold:#6a260b;--ink-soft:#a24b14}
-  .space [data-mrap-ink]{--ink-base:#ff965d;--ink-hot:#ffd17d;--ink-core:#fff0be;--ink-gold:#fff6d9;--ink-soft:#e99b57}
-  html:not([data-view]) [data-mrap-ink][data-ink-moving]{
+  [data-mrap-ink]{--milk-edge:#381b11;--milk-photo:rgba(255,248,229,.96);--milk-mix:rgba(242,226,199,.70);--coffee-deep:rgba(20,15,13,.97);--coffee-mix:rgba(78,41,26,.92)}
+  .space [data-mrap-ink]{--milk-edge:#f6c590;--milk-photo:rgba(255,252,240,.99);--milk-mix:rgba(247,230,202,.88);--coffee-deep:rgba(20,15,13,.83);--coffee-mix:rgba(49,28,20,.67)}
+  html:not([data-view]) [data-mrap-ink][data-ink-moving]{position:relative}
+  html:not([data-view]) [data-mrap-ink][data-ink-moving]>.mrap-ink-overlay{
+   position:absolute;inset:0;display:block;margin:0;border:0;padding:inherit;font:inherit;line-height:inherit;letter-spacing:inherit;text-wrap:inherit;text-indent:inherit;word-break:inherit;pointer-events:none;user-select:none;
    background-image:
-    radial-gradient(ellipse 24% 52% at var(--ix) var(--iy),var(--ink-gold) 5%,var(--ink-hot) 43%,transparent 82%),
-    radial-gradient(ellipse 32% 55% at var(--jx) var(--jy),var(--ink-core) 0%,var(--ink-core) 34%,var(--ink-soft) 53%,transparent 82%),
-    radial-gradient(ellipse 21% 32% at var(--kx) var(--ky),var(--ink-hot) 4%,var(--ink-soft) 40%,transparent 85%),
-    linear-gradient(var(--ink-base),var(--ink-base));
-   -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent
+    radial-gradient(ellipse 15% 23% at var(--ix) var(--iy),var(--milk-photo) 0 17%,var(--milk-mix) 38%,transparent 85%),
+    radial-gradient(ellipse 24% 43% at var(--jx) var(--jy),var(--coffee-deep) 0 23%,var(--coffee-mix) 48%,transparent 89%),
+    radial-gradient(ellipse 15% 33% at var(--kx) var(--ky),var(--milk-photo) 0 15%,var(--milk-mix) 42%,transparent 86%);
+   -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+   -webkit-text-stroke:.75px var(--milk-edge)
   }
-  html:not([data-view]) [data-mrap-ink]::selection{color:#fff;-webkit-text-fill-color:#fff;background:#88300e}
  }
 }
+.mrap-ink-overlay{display:none}
 </style>
 <noscript><style>.light-plate{display:none}</style></noscript><script>document.documentElement.classList.add("mrap-js");const mrapRoute=new URLSearchParams(location.search).get("trang");if(mrapRoute==="thuc-don"){document.documentElement.dataset.view="menu";document.title="Thực đơn | M Ráp"}else if(mrapRoute==="khong-gian"){document.documentElement.dataset.view="room";document.title="Không gian quán | M Ráp"}</script><meta name="robots" content="noindex,follow"></head>
 <body id="top"><a class="skip" href="#main">Đến nội dung</a>
@@ -532,7 +534,7 @@ if(document.readyState==="complete")ready();else window.addEventListener("load",
  const enabled = matchMedia("(min-width:900px) and (pointer:fine) and (hover:hover) and (prefers-reduced-motion:no-preference)");
  if (!CSS.supports("background-clip","text") && !CSS.supports("-webkit-background-clip","text")) return;
  for (const title of document.querySelectorAll("main#main h2[data-mrap-ink]")) {
-   let raf = 0, active = false, t0 = 0, x = 50, y = 50, tx = 50, ty = 50, px = 50, py = 50, distance = 0, left = 0;
+   let raf = 0, active = false, t0 = 0, x = 50, y = 50, tx = 50, ty = 50, px = 50, py = 50, distance = 0, left = 0, overlay = null;
    const put = (key,val) => title.style.setProperty(key,val.toFixed(2)+"%");
    function sample(event) {
      const b = title.getBoundingClientRect();
@@ -543,6 +545,7 @@ if(document.readyState==="complete")ready();else window.addEventListener("load",
    function stop() {
      cancelAnimationFrame(raf); raf=0; active=false; left=0;
      title.removeAttribute("data-ink-moving");
+     overlay?.remove();overlay=null;
      for (const key of ["--ix","--iy","--jx","--jy","--kx","--ky"]) title.style.removeProperty(key);
    }
    function paint(time) {
@@ -552,6 +555,7 @@ if(document.readyState==="complete")ready();else window.addEventListener("load",
      x+=(tx-x)*.19; y+=(ty-y)*.19; px+=(x-px)*.09; py+=(y-py)*.09;
      distance=Math.min(11,Math.abs(x-px)*.6);
      const outX = (1-fade)*(tx < 50 ? -55 : 155);
+     if(overlay)overlay.style.opacity=fade.toFixed(3);
      const xx = v => v*fade+outX;
      put("--ix",xx(x+Math.sin(phase*1.28)*3.4));put("--iy",y+Math.cos(phase*1.45)*8);
      put("--jx",xx(px-13+Math.cos(phase*.94)*4-distance));put("--jy",py+Math.sin(phase*.81)*13);
@@ -561,6 +565,8 @@ if(document.readyState==="complete")ready();else window.addEventListener("load",
    title.addEventListener("pointerenter",e=>{
      if(e.pointerType!=="mouse"||!enabled.matches||document.documentElement.dataset.view)return;
      sample(e); x=px=tx;y=py=ty;t0=performance.now();left=0;active=true;
+     if(overlay)overlay.style.opacity="1";
+     if(!overlay){overlay=document.createElement("span");overlay.className="mrap-ink-overlay";overlay.setAttribute("aria-hidden","true");for(const node of title.childNodes)overlay.append(node.cloneNode(true));title.append(overlay);}
      if(!raf){put("--ix",x);put("--iy",y);put("--jx",x-13);put("--jy",y);put("--kx",x+12);put("--ky",y+12);title.setAttribute("data-ink-moving","");raf=requestAnimationFrame(paint);}
    },{passive:true});
    title.addEventListener("pointermove",e=>{if(active&&e.pointerType==="mouse")sample(e);},{passive:true});
